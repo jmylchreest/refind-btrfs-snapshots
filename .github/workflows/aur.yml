@@ -1,0 +1,64 @@
+name: Arch packages
+on:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        required: true
+    secrets:
+      AUR_KEY:
+        required: false
+  pull_request:
+    paths:
+      - 'contrib/aur/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable release tag
+        required: true
+        type: string
+      publish:
+        description: Publish the stable packages from this tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
+    permissions:
+      contents: read
+    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221 # v1.0.0
+    with:
+      config: &recipes |
+        packages:
+          refind-btrfs-snapshots-bin:
+            description: Boot entry generator for Btrfs snapshots in rEFInd
+            license: GPL-3.0-or-later
+            provides: ['{name}']
+            architectures: [aarch64, x86_64]
+            depends: [btrfs-progs, util-linux]
+            backup: [etc/refind-btrfs-snapshots.yaml]
+            raw:
+              refind-btrfs-snapshots-linux-{cpu}: refind-btrfs-snapshots
+            downloads:
+              repo/configs/refind-btrfs-snapshots.yaml: etc/refind-btrfs-snapshots.yaml
+              refind-btrfs-snapshots.service: usr/lib/systemd/system/refind-btrfs-snapshots.service
+              refind-btrfs-snapshots.path: usr/lib/systemd/system/refind-btrfs-snapshots.path
+              repo/LICENSE: usr/share/licenses/refind-btrfs-snapshots-bin/LICENSE
+      packages: refind-btrfs-snapshots-bin
+      tag: ${{ inputs.tag || 'v0.2.1' }}
+  stable:
+    if: inputs.release-tag != '' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    permissions:
+      contents: write
+    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221 # v1.0.0
+    with:
+      config: *recipes
+      packages: refind-btrfs-snapshots-bin
+      tag: ${{ inputs.release-tag || inputs.tag }}
+      publish: true
+    secrets:
+      aur_key: ${{ secrets.AUR_KEY }}
