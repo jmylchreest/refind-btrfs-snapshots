@@ -1,5 +1,13 @@
 name: Arch packages
 on:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        required: true
+    secrets:
+      AUR_KEY:
+        required: false
   pull_request:
     paths:
       - 'contrib/aur/**'
@@ -22,18 +30,34 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@6a37f7851f5db405b9619c22e28ffa700ea405b0
+    uses: jmylchreest/gha/.github/workflows/aur.yml@c4db25e7d1b6245f9a979c297c0d65d3635f8a6c
     with:
+      config: &recipes |
+        packages:
+          refind-btrfs-snapshots-bin:
+            description: Boot entry generator for Btrfs snapshots in rEFInd
+            license: GPL-3.0-or-later
+            architectures: [aarch64, x86_64]
+            depends: [btrfs-progs, util-linux]
+            backup: [etc/refind-btrfs-snapshots.yaml]
+            raw:
+              refind-btrfs-snapshots-linux-{cpu}: refind-btrfs-snapshots
+            downloads:
+              repo/configs/refind-btrfs-snapshots.yaml: etc/refind-btrfs-snapshots.yaml
+              refind-btrfs-snapshots.service: usr/lib/systemd/system/refind-btrfs-snapshots.service
+              refind-btrfs-snapshots.path: usr/lib/systemd/system/refind-btrfs-snapshots.path
+              repo/LICENSE: usr/share/licenses/refind-btrfs-snapshots-bin/LICENSE
       packages: refind-btrfs-snapshots-bin
       tag: ${{ inputs.tag || 'v0.2.1' }}
   stable:
-    if: (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    if: inputs.release-tag != '' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
     permissions:
       contents: write
-    uses: jmylchreest/gha/.github/workflows/aur.yml@6a37f7851f5db405b9619c22e28ffa700ea405b0
+    uses: jmylchreest/gha/.github/workflows/aur.yml@c4db25e7d1b6245f9a979c297c0d65d3635f8a6c
     with:
+      config: *recipes
       packages: refind-btrfs-snapshots-bin
-      tag: ${{ inputs.tag || github.ref_name }}
+      tag: ${{ inputs.release-tag || inputs.tag }}
       publish: true
     secrets:
       aur_key: ${{ secrets.AUR_KEY }}
