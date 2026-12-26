@@ -53,7 +53,7 @@ jobs:
 
       - name: Extract version
         id: version
-        uses: jmylchreest/gha-extract-git-version@v1
+        uses: jmylchreest/gha-extract-git-version@ae488acb29a83b8d0e39d5ad534a98f782ff3377
 
       - name: Check release policy
         id: policy
@@ -64,8 +64,8 @@ jobs:
           IS_PRERELEASE=true
           SHOULD_SKIP=false
 
-          # Do not trust is_release from version extraction: pushed dev tags
-          # can be classified as releases. Only exact stable tags may publish.
+          # Keep the push-only policy in addition to version classification. Other events
+          # can also reference a release tag.
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             if [[ "${GITHUB_REF#refs/tags/}" =~ $STABLE_TAG_PATTERN ]]; then
               if [[ "$GITHUB_EVENT_NAME" == push ]]; then
@@ -375,77 +375,18 @@ jobs:
 
   # ─── Stage 5: Publish to AUR (tagged releases only) ───────────────────
   publish-aur:
-    name: Publish to AUR
-    runs-on: ubuntu-latest
     needs: [prepare, release]
     if: needs.prepare.outputs.is_release == 'true'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+    permissions:
+      contents: read
+    uses: jmylchreest/gha/.github/workflows/aur.yml@d94c78e59088474081882a40273000530b35b246
+    with:
+      packages: refind-btrfs-snapshots-bin
+      tag: ${{ github.ref_name }}
+      publish: true
+    secrets:
+      aur_key: ${{ secrets.AUR_KEY }}
 
-      - name: Download checksums
-        uses: actions/download-artifact@v7
-        with:
-          name: checksums
-          path: checksums
-
-      - name: Extract checksums
-        id: checksums
-        run: |
-          VERSION="${{ needs.prepare.outputs.version }}"
-          CHECKSUM_FILE="checksums/checksums.txt"
-
-          # Extract checksums for binaries
-          SHA256_BINARY_AMD64=$(grep "refind-btrfs-snapshots-linux-amd64$" "$CHECKSUM_FILE" | awk '{print $1}')
-          SHA256_BINARY_ARM64=$(grep "refind-btrfs-snapshots-linux-arm64$" "$CHECKSUM_FILE" | awk '{print $1}')
-
-          # Extract checksums for common files
-          SHA256_SERVICE=$(grep "refind-btrfs-snapshots.service$" "$CHECKSUM_FILE" | awk '{print $1}')
-          SHA256_PATH=$(grep "refind-btrfs-snapshots.path$" "$CHECKSUM_FILE" | awk '{print $1}')
-
-          # Get config and license checksums from GitHub raw (these aren't in the release assets)
-          SHA256_CONFIG=$(curl -sL "https://raw.githubusercontent.com/jmylchreest/refind-btrfs-snapshots/v${VERSION}/configs/refind-btrfs-snapshots.yaml" | sha256sum | awk '{print $1}')
-          SHA256_LICENSE=$(curl -sL "https://raw.githubusercontent.com/jmylchreest/refind-btrfs-snapshots/v${VERSION}/LICENSE" | sha256sum | awk '{print $1}')
-
-          echo "SHA256_BINARY_AMD64=${SHA256_BINARY_AMD64}" >> $GITHUB_OUTPUT
-          echo "SHA256_BINARY_ARM64=${SHA256_BINARY_ARM64}" >> $GITHUB_OUTPUT
-          echo "SHA256_SERVICE=${SHA256_SERVICE}" >> $GITHUB_OUTPUT
-          echo "SHA256_PATH=${SHA256_PATH}" >> $GITHUB_OUTPUT
-          echo "SHA256_CONFIG=${SHA256_CONFIG}" >> $GITHUB_OUTPUT
-          echo "SHA256_LICENSE=${SHA256_LICENSE}" >> $GITHUB_OUTPUT
-
-          echo "=== Extracted checksums ==="
-          cat "$CHECKSUM_FILE"
-
-      - name: Generate PKGBUILD
-        run: |
-          VERSION="${{ needs.prepare.outputs.version }}"
-          mkdir -p aur/refind-btrfs-snapshots-bin
-
-          sed -e "s/{{VERSION}}/${VERSION}/g" \
-              -e "s/{{AUR_MAINTAINER}}/${{ secrets.AUR_MAINTAINER }}/g" \
-              -e "s/{{SHA256_BINARY_AMD64}}/${{ steps.checksums.outputs.SHA256_BINARY_AMD64 }}/g" \
-              -e "s/{{SHA256_BINARY_ARM64}}/${{ steps.checksums.outputs.SHA256_BINARY_ARM64 }}/g" \
-              -e "s/{{SHA256_SERVICE}}/${{ steps.checksums.outputs.SHA256_SERVICE }}/g" \
-              -e "s/{{SHA256_PATH}}/${{ steps.checksums.outputs.SHA256_PATH }}/g" \
-              -e "s/{{SHA256_CONFIG}}/${{ steps.checksums.outputs.SHA256_CONFIG }}/g" \
-              -e "s/{{SHA256_LICENSE}}/${{ steps.checksums.outputs.SHA256_LICENSE }}/g" \
-              contrib/aur/refind-btrfs-snapshots-bin/PKGBUILD.template > aur/refind-btrfs-snapshots-bin/PKGBUILD
-
-          echo "=== Generated PKGBUILD ==="
-          cat aur/refind-btrfs-snapshots-bin/PKGBUILD
-
-      - name: Publish to AUR
-        uses: KSXGitHub/github-actions-deploy-aur@v4.1.3
-        with:
-          pkgname: refind-btrfs-snapshots-bin
-          pkgbuild: aur/refind-btrfs-snapshots-bin/PKGBUILD
-          commit_username: github-actions[bot]
-          commit_email: github-actions[bot]@users.noreply.github.com
-          ssh_private_key: ${{ secrets.AUR_KEY }}
-          commit_message: "Update to ${{ needs.prepare.outputs.version }}"
-
-  # ─── Stage 6: Cleanup artifacts to minimize storage billing ────────────
   cleanup:
     name: Cleanup Artifacts
     runs-on: ubuntu-latest
