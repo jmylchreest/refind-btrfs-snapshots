@@ -1,0 +1,13 @@
+[packages.refind-btrfs-snapshots-bin]
+description = "Boot entry generator for Btrfs snapshots in rEFInd"
+license = "GPL-3.0-or-later"
+architectures = ["aarch64", "x86_64"]
+depends = ["btrfs-progs", "util-linux"]
+backup = ["etc/refind-btrfs-snapshots.yaml"]
+raw = { "refind-btrfs-snapshots-linux-{cpu}" = "refind-btrfs-snapshots" }
+
+[packages.refind-btrfs-snapshots-bin.downloads]
+"repo/configs/refind-btrfs-snapshots.yaml" = "etc/refind-btrfs-snapshots.yaml"
+"refind-btrfs-snapshots.service" = "usr/lib/systemd/system/refind-btrfs-snapshots.service"
+"refind-btrfs-snapshots.path" = "usr/lib/systemd/system/refind-btrfs-snapshots.path"
+"repo/LICENSE" = "usr/share/licenses/refind-btrfs-snapshots-bin/LICENSE"
