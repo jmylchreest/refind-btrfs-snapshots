@@ -53,7 +53,7 @@ jobs:
 
       - name: Extract version
         id: version
-        uses: jmylchreest/gha-extract-git-version@ae488acb29a83b8d0e39d5ad534a98f782ff3377
+        uses: jmylchreest/gha-extract-git-version@4dd16f8fe33387e385fc272b89a5ba122bcf0be0
 
       - name: Check release policy
         id: policy
