@@ -30,13 +30,14 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@c4db25e7d1b6245f9a979c297c0d65d3635f8a6c
+    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221
     with:
       config: &recipes |
         packages:
           refind-btrfs-snapshots-bin:
             description: Boot entry generator for Btrfs snapshots in rEFInd
             license: GPL-3.0-or-later
+            provides: ['{name}']
             architectures: [aarch64, x86_64]
             depends: [btrfs-progs, util-linux]
             backup: [etc/refind-btrfs-snapshots.yaml]
@@ -53,7 +54,7 @@ jobs:
     if: inputs.release-tag != '' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
     permissions:
       contents: write
-    uses: jmylchreest/gha/.github/workflows/aur.yml@c4db25e7d1b6245f9a979c297c0d65d3635f8a6c
+    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221
     with:
       config: *recipes
       packages: refind-btrfs-snapshots-bin
