@@ -14,6 +14,11 @@ on:
       - '.github/workflows/**'
   workflow_dispatch:
     inputs:
+      validate:
+        description: Validation depth for non-publishing previews
+        type: choice
+        options: [metadata, build, full]
+        default: metadata
       tag:
         description: Existing stable release tag
         required: true
@@ -30,8 +35,9 @@ jobs:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
     permissions:
       contents: read
-    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221 # v1.0.0
+    uses: jmylchreest/gha/.github/workflows/aur.yml@5e48ba12bfd26401db53cb1abd49aca7ebccc515 # v1.1.0
     with:
+      validate: ${{ inputs.validate || 'metadata' }}
       config: &recipes |
         packages:
           refind-btrfs-snapshots-bin:
@@ -54,7 +60,7 @@ jobs:
     if: inputs.release-tag != '' || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
     permissions:
       contents: write
-    uses: jmylchreest/gha/.github/workflows/aur.yml@b84b86cc2fabed53a24692d7ef4dc52edb685221 # v1.0.0
+    uses: jmylchreest/gha/.github/workflows/aur.yml@5e48ba12bfd26401db53cb1abd49aca7ebccc515 # v1.1.0
     with:
       config: *recipes
       packages: refind-btrfs-snapshots-bin
